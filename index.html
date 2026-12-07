@@ -100,6 +100,20 @@
   .hero-photo{position:relative;z-index:2}
   .hero-photo .frame{border:9px solid var(--sun);border-radius:14px;overflow:hidden;transform:rotate(-1.6deg);box-shadow:14px 16px 0 rgba(192,39,45,.18), 0 24px 50px rgba(41,37,27,.18);aspect-ratio:4/3.4}
   .hero-photo .frame img{width:100%;height:100%;object-fit:cover;object-position:50% 28%}
+  /* front photo = slideshow: swipe, arrows or dots; moves on its own every 5 s until someone touches it */
+  .hero-photo .frame{position:relative}
+  .car-track{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+  .car-track::-webkit-scrollbar{display:none}
+  .car-track img{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+  .car-arrow{position:absolute;top:50%;width:46px;height:46px;margin-top:-23px;border-radius:50%;border:2.5px solid var(--ink);background:var(--cream);color:var(--ink);font:800 26px/1 var(--serif);cursor:pointer;display:grid;place-items:center;padding:0 0 4px;opacity:.92;transition:transform .15s,opacity .15s}
+  .car-arrow:hover{transform:scale(1.08);opacity:1}
+  .car-arrow.prev{left:10px}
+  .car-arrow.next{right:10px}
+  .car-dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:2px}
+  .car-dots button{width:30px;height:30px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+  .car-dots button::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--cream);border:2px solid var(--ink);opacity:.85;transition:transform .2s,background .2s}
+  .car-dots button.on::before{background:var(--sun);transform:scale(1.35);opacity:1}
+  .car-arrow:focus-visible,.car-dots button:focus-visible,.car-track:focus-visible{outline:3px solid var(--red);outline-offset:2px}
   .hero-copy{position:relative}
   .hero-copy > *:not(.hero-sun){position:relative;z-index:1}
   .hero-sun{position:absolute;left:-90px;top:-95px;width:400px;z-index:0;opacity:.15;animation:sunrise 1.4s cubic-bezier(.2,.7,.3,1) both;will-change:transform}
@@ -261,7 +275,24 @@
         </div>
       </div>
       <div class="hero-photo">
-        <div class="frame"><img src="images/storefront.jpg" alt="Sunflower Cleaners storefront on N Valle Verde Dr in Henderson, in front of Kohl's" width="1600" height="1200" fetchpriority="high"></div>
+        <div class="frame" id="heroCar" role="group" aria-roledescription="slideshow" aria-label="Photos of Sunflower Cleaners">
+          <div class="car-track" tabindex="0">
+            <img src="images/storefront.jpg" alt="Sunflower Cleaners storefront on N Valle Verde Dr in Henderson, in front of Kohl's" width="1600" height="1200" fetchpriority="high">
+            <img src="images/welcome.jpg" alt="The gold Welcome Sunflower Cleaners sign inside the shop, above the work floor" width="1400" height="1050" loading="lazy" style="object-position:50% 45%">
+            <img src="images/heart-cover.jpg" alt="Finished garments in Sunflower Cleaners covers printed with We Love Our Customers" width="900" height="1200" loading="lazy" style="object-position:50% 40%">
+            <img src="images/thread-wall.jpg" alt="Wall of colorful thread spools above the sewing machines in the alterations area" width="1600" height="1021" loading="lazy" style="object-position:50% 50%">
+            <img src="images/racks.jpg" alt="Rows of cleaned, pressed and bagged garments on the racks, ready for pickup" width="900" height="1200" loading="lazy" style="object-position:50% 30%">
+          </div>
+          <button class="car-arrow prev" type="button" aria-label="Previous photo">&lsaquo;</button>
+          <button class="car-arrow next" type="button" aria-label="Next photo">&rsaquo;</button>
+          <div class="car-dots">
+            <button type="button" class="on" aria-label="Photo 1 of 5: storefront"></button>
+            <button type="button" aria-label="Photo 2 of 5: welcome sign"></button>
+            <button type="button" aria-label="Photo 3 of 5: finished garments"></button>
+            <button type="button" aria-label="Photo 4 of 5: thread wall"></button>
+            <button type="button" aria-label="Photo 5 of 5: racks"></button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -479,6 +510,41 @@
     })(t0);
   }), { threshold: .6 });
   document.querySelectorAll('[data-count]').forEach(el => cio.observe(el));
+
+  // front-photo slideshow: native swipe (scroll-snap) + arrows + dots; auto-advance stops for good once someone uses it
+  const car = document.getElementById('heroCar');
+  if (car){
+    const track = car.querySelector('.car-track');
+    const slides = [...track.children];
+    const dots = [...car.querySelectorAll('.car-dots button')];
+    let i = 0, timer = null, auto = !noMotion, busy = 0;
+    const mark = () => dots.forEach((d, k) => { d.classList.toggle('on', k === i); d.setAttribute('aria-current', k === i ? 'true' : 'false'); });
+    const go = (n) => {
+      i = (n + slides.length) % slides.length;
+      busy = Date.now() + 900;
+      track.scrollTo({ left: i * track.clientWidth, behavior: noMotion ? 'auto' : 'smooth' });
+      mark();
+    };
+    const start = () => { if (auto && !timer) timer = setInterval(() => go(i + 1), 5000); };
+    const stop = () => { clearInterval(timer); timer = null; };
+    const quit = () => { auto = false; stop(); };
+    track.addEventListener('scroll', () => {
+      if (Date.now() < busy) return;
+      const n = Math.round(track.scrollLeft / track.clientWidth);
+      if (n !== i){ i = n; mark(); }
+    }, { passive: true });
+    car.querySelector('.prev').addEventListener('click', () => { quit(); go(i - 1); });
+    car.querySelector('.next').addEventListener('click', () => { quit(); go(i + 1); });
+    dots.forEach((d, k) => d.addEventListener('click', () => { quit(); go(k); }));
+    ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(ev => track.addEventListener(ev, quit, { passive: true }));
+    car.addEventListener('mouseenter', stop);
+    car.addEventListener('mouseleave', start);
+    document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+    addEventListener('resize', () => track.scrollTo({ left: i * track.clientWidth, behavior: 'auto' }));
+    const ready = () => { slides.forEach(im => { im.loading = 'eager'; }); start(); };
+    document.readyState === 'complete' ? ready() : addEventListener('load', ready);
+    mark();
+  }
 
   // subtle parallax on the hero sun (capped, transform-only)
   const sun = document.querySelector('.hero-sun');
